@@ -151,6 +151,35 @@ test("Worker rate limits and portal access", async t => {
     }
   });
 
+  await t.test("a rejected Gmail refresh token leaves the booking confirmed and records a safe recovery message", async t => {
+    const settings = { GMAIL_CLIENT_ID: "test-id", GMAIL_CLIENT_SECRET: "test-secret", GMAIL_REFRESH_TOKEN: "test-token", GMAIL_SENDER: "studio@example.test" };
+    for (const [key, value] of Object.entries(settings)) {
+      const original = process.env[key];
+      process.env[key] = value;
+      t.after(() => { if (original === undefined) delete process.env[key]; else process.env[key] = original; });
+    }
+    let saved;
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+      if (new URL(url).hostname === "oauth2.googleapis.com") {
+        return Response.json({ error: "invalid_grant", error_description: "private-provider-detail" }, { status: 400 });
+      }
+      assert.equal(new URL(url).pathname, "/rest/v1/bookings");
+      if (options.method === "GET") return Response.json([]);
+      saved = { ...saved, ...JSON.parse(options.body) };
+      return Response.json([saved]);
+    });
+    const result = await bookings.POST(req("/api", "POST", {
+      clientName: "Test", email: "client@example.test", projectType: "Film", status: "Confirmed", quotedFee: 0, notifyClient: true,
+    }, owner));
+    assert.equal(result.status, 200);
+    const { notification } = await result.json();
+    assert.equal(saved.status, "Confirmed");
+    assert.equal(saved.confirmation_email_status, "failed");
+    assert.equal(saved.confirmation_email_error, notification.message);
+    assert.match(notification.message, /update GMAIL_REFRESH_TOKEN/);
+    assert.doesNotMatch(notification.message, /private-provider-detail/);
+  });
+
   const policies = { password: 5, inquiry: 5, read: 120, write: 30, upload: 10, email: 10 };
   for (const [policy, limit] of Object.entries(policies)) {
     const responses = await Promise.all(Array.from({ length: limit + 1 }, () => throttle(req("/api"), policy, "parallel")));

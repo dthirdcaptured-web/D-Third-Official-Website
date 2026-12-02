@@ -1,4 +1,4 @@
-import { sendBookingConfirmation } from "../../../../lib/booking-email.js";
+import { BookingEmailError, sendBookingConfirmation } from "../../../../lib/booking-email.js";
 import { guard } from "../../../../lib/portal-auth.js";
 import { supabaseRequest } from "../../../../lib/supabase-rest.js";
 
@@ -151,7 +151,9 @@ export async function POST(request) {
         notification = { status: "sent" };
       } catch (error) {
         console.error(`Confirmation email failed for booking ${id}:`, error);
-        const message = "The booking was saved, but the confirmation email could not be sent.";
+        const message = error instanceof BookingEmailError
+          ? "Booking saved. " + error.message
+          : "Booking saved. Email delivery could not be confirmed. Check the studio Gmail Sent folder.";
         try {
           const failedRows = await supabaseRequest(`bookings?id=eq.${encodeURIComponent(id)}`, {
             method: "PATCH",

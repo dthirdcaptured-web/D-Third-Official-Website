@@ -10,7 +10,7 @@
   "vars": {
     "GMAIL_SENDER": "dthird.captured@gmail.com",
     "NEXT_PUBLIC_SITE_URL": "https://dthird.art",
-    "PORTAL_OWNER_ID": "ea6f260e-0a31-4bff-a87d-d1653518e32b",
+    "PORTAL_OWNER_ID": "3e8c1da8-78a5-415b-b8a0-e2aa16ed81e6",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_bsZGBZWmokw8pgh4wjn2EQ_lBKD5I85",
     "SUPABASE_URL": "https://umsnjcgbsorcvmitlbte.supabase.co"
   },

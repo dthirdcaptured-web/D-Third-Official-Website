@@ -3,6 +3,22 @@ import assert from "node:assert/strict";
 import { exportBookingsToCSV } from "../lib/booking-store.js";
 import { supabaseBaseUrl } from "../lib/supabase-url.js";
 import { getPublishedMedia } from "../lib/portfolio-media.js";
+import nextConfig from "../next.config.mjs";
+
+test("production CSP allows the Cloudflare Web Analytics beacon", async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    const headers = await nextConfig.headers();
+    const policy = headers.find(header => header.source === "/:path*").headers
+      .find(header => header.key === "Content-Security-Policy").value;
+    assert.match(policy, /script-src[^;]*https:\/\/static\.cloudflareinsights\.com/);
+    assert.match(policy, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
+});
 
 test("Supabase credentials require HTTPS except for explicit local development", () => {
   assert.equal(supabaseBaseUrl("https://studio.example/"), "https://studio.example");

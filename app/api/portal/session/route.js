@@ -1,12 +1,12 @@
 import { cookie, issue, session, sessionKey } from "../../../../lib/portal-auth.js";
+import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect.js";
 import { supabaseBaseUrl } from "../../../../lib/supabase-url.js";
 import { boundedBody, checkOrigin, reply, throttle } from "../../../../lib/request-security.js";
 
 async function auth(path, body, token) {
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
   const base = supabaseBaseUrl(process.env.SUPABASE_URL, process.env.NODE_ENV !== "production");
-  const response = await fetch(new URL("/auth/v1/" + path, base), {
-    redirect: "error",
+  const response = await fetchWithoutRedirect(new URL("/auth/v1/" + path, base), {
     method: "POST", headers: { apikey: key, "Content-Type": "application/json",
       ...(token && { Authorization: "Bearer " + token }) },
     body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(10000),

@@ -9,6 +9,36 @@ import { POST as inquire } from "../app/api/booking-inquiries/route.js";
 import { boundedBody, checkOrigin, state, throttle } from "../lib/request-security.js";
 import { sessionKey } from "../lib/portal-auth.js";
 
+test("Worker provider requests preserve upstream errors and stop at redirects", async t => {
+  const requests = [];
+  const provider = "https://provider.invalid/token";
+  const helper = await readFile(new URL("../lib/fetch-without-redirect.js", import.meta.url), "utf8");
+  const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{
+    name: "provider-test", modules: true, compatibilityDate: "2026-11-02",
+    script: helper + `
+      export default { async fetch() {
+        try {
+          return await fetchWithoutRedirect("${provider}", { method: "POST", body: "fixture" });
+        } catch (error) {
+          return new Response(error.message, { status: 503 });
+        }
+      } };`,
+    outboundService(request) {
+      requests.push(request.url);
+      if (requests.length === 1) return Response.json({ error: "invalid_credentials" }, { status: 400 });
+      return Response.redirect("https://other.invalid/", 307);
+    },
+  }] }));
+  t.after(() => mf.dispose());
+  const rejected = await mf.dispatchFetch("https://studio.invalid/");
+  assert.equal(rejected.status, 400);
+  assert.equal((await rejected.json()).error, "invalid_credentials");
+  const redirected = await mf.dispatchFetch("https://studio.invalid/");
+  assert.equal(redirected.status, 503);
+  assert.match(await redirected.text(), /Unexpected upstream redirect \(HTTP 307\)/);
+  assert.deepEqual(requests, [provider, provider]);
+});
+
 test("preview origin checks preserve the browser's exact loopback host and port", () => {
   const request = origin => new Request("http://localhost:8794/api/portal/session", {
     method: "POST", headers: { host: "127.0.0.1:8794", origin },
@@ -42,6 +72,7 @@ test("Worker rate limits and portal access", async t => {
   globalThis.fetch = async (url, options) => {
     const path = new URL(url).pathname;
     if (path === "/auth/v1/token") {
+      assert.equal(options.redirect, "manual");
       const { email } = JSON.parse(options.body);
       return Response.json({ user: { id: email === "owner" ? "owner" : "other", factors: [
         { id: "totp", factor_type: "totp", status: "verified" }] }, access_token: "pending-token" });

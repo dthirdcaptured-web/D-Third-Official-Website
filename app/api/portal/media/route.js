@@ -1,4 +1,5 @@
 import { guard } from "../../../../lib/portal-auth.js";
+import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect.js";
 import { getSupabaseStorageConfig, supabaseRequest } from "../../../../lib/supabase-rest.js";
 
 const allowedSections = new Set(["work", "destination", "archive"]);
@@ -35,9 +36,8 @@ function isAllowedDriveUrl(value) {
 }
 
 async function uploadToStorage(path, file, serviceRoleKey, url) {
-  const response = await fetch(`${url}/storage/v1/object/${BUCKET}/${path}`, {
+  const response = await fetchWithoutRedirect(`${url}/storage/v1/object/${BUCKET}/${path}`, {
     method: "POST",
-    redirect: "error",
     signal: AbortSignal.timeout(30000),
     headers: {
       Authorization: `Bearer ${serviceRoleKey}`,
@@ -131,9 +131,8 @@ export async function POST(request) {
   } catch (error) {
     if (storage) {
       try {
-        const cleanupResponse = await fetch(`${storage.url}/storage/v1/object/${BUCKET}/${path}`, {
+        const cleanupResponse = await fetchWithoutRedirect(`${storage.url}/storage/v1/object/${BUCKET}/${path}`, {
           method: "DELETE",
-          redirect: "error",
           signal: AbortSignal.timeout(10000),
           headers: {
             Authorization: `Bearer ${storage.serviceRoleKey}`,
@@ -170,9 +169,8 @@ export async function DELETE(request) {
       headers: { Prefer: "return=representation" },
     });
     const { url, serviceRoleKey } = getSupabaseStorageConfig();
-    const storageResponse = await fetch(`${url}/storage/v1/object/${BUCKET}/${media.section}/${id}.webp`, {
+    const storageResponse = await fetchWithoutRedirect(`${url}/storage/v1/object/${BUCKET}/${media.section}/${id}.webp`, {
       method: "DELETE",
-      redirect: "error",
       signal: AbortSignal.timeout(10000),
       headers: { Authorization: `Bearer ${serviceRoleKey}`, apikey: serviceRoleKey },
     });

@@ -2,11 +2,10 @@
 import { useState } from "react";
 import ProjectHelp from "../project-help.jsx";
 
-export default function Login({ pending }) {
-  const [verify, setVerify] = useState(pending);
+export default function Login() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const action = verify ? "/api/portal/session?step=verify" : "/api/portal/session";
+  const action = "/api/portal/session";
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
@@ -25,11 +24,9 @@ export default function Login({ pending }) {
       );
       const data = await response.json();
       if (!response.ok) {
-        if (verify && response.status === 401) setVerify(false);
         throw new Error(data.error || "Sign-in failed.");
       }
       if (data.authenticated) window.location.replace("/portal");
-      else setVerify(true);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -40,46 +37,29 @@ export default function Login({ pending }) {
     <main className="portal-loading-view">
       <section className="portal-modal-card">
         <h1 className="modal-title">Studio sign-in</h1>
-        <form key={verify ? "verification" : "password"} method="post" action={action} onSubmit={submit}>
-          {verify ? (
-            <label>
-              Authenticator code
-              <input
-                className="form-input"
-                name="code"
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                required
-                autoFocus
-              />
-            </label>
-          ) : (
-            <>
-              <label>
-                Email
-                <input
-                  className="form-input"
-                  type="email"
-                  name="email"
-                  autoComplete="username"
-                  required
-                />
-              </label>
-              <label>
-                Password
-                <input
-                  className="form-input"
-                  type="password"
-                  name="password"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-            </>
-          )}
+        <form method="post" action={action} onSubmit={submit}>
+          <label>
+            Email
+            <input
+              className="form-input"
+              type="email"
+              name="email"
+              autoComplete="username"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              className="form-input"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
           <button className="portal-btn-primary" disabled={busy}>
-            {busy ? "Checking…" : verify ? "Verify code" : "Continue"}
+            {busy ? "Checking…" : "Continue"}
           </button>
           {message && <p role="alert">{message}</p>}
         </form>

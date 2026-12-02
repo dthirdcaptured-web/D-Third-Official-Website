@@ -74,13 +74,9 @@ test("Worker rate limits and portal access", async t => {
     if (path === "/auth/v1/token") {
       assert.equal(options.redirect, "manual");
       const { email } = JSON.parse(options.body);
-      return Response.json({ user: { id: email === "owner" ? "owner" : "other", factors: [
-        { id: "totp", factor_type: "totp", status: "verified" }] }, access_token: "pending-token" });
+      if (email === "invalid") return Response.json({}, { status: 400 });
+      return Response.json({ user: { id: email === "owner" ? "owner" : "other" }, access_token: "user-token" });
     }
-    if (path.endsWith("/challenge")) return Response.json({ id: "challenge" });
-    if (path.endsWith("/verify")) return JSON.parse(options.body).code === "123456"
-      ? Response.json({ access_token: "x." + btoa(JSON.stringify({ sub: "owner", aal: "aal2" })) + ".x" })
-      : Response.json({}, { status: 403 });
     if (options.method !== "GET") writes++;
     return Response.json([]);
   };
@@ -89,35 +85,24 @@ test("Worker rate limits and portal access", async t => {
   for (const [handle, method] of privateHandlers) assert.equal((await handle(req("/api", method))).status, 401);
   const password = email => login(req("/api/portal/session", "POST", { email, password: "test" }));
   assert.equal((await password("other")).status, 403);
-  const pending = (await password("owner")).headers.get("set-cookie").split(";")[0];
-  for (const [handle, method] of privateHandlers) assert.equal((await handle(req("/api", method, null, pending))).status, 403);
-  const verify = code => login(req("/api/portal/session?step=verify", "POST", { code }, pending));
-  assert.equal((await verify("000000")).status, 403);
-  const owner = (await verify("123456")).headers.get("set-cookie").split(";")[0];
-  assert.equal((await verify("123456")).status, 401);
+  assert.equal((await password("invalid")).status, 401);
+  const signedIn = await password("owner");
+  assert.equal(signedIn.status, 200);
+  assert.equal((await signedIn.json()).authenticated, true);
+  const owner = signedIn.headers.get("set-cookie").split(";")[0];
+  for (const [handle, method] of privateHandlers) assert.notEqual((await handle(req("/api", method, null, owner))).status, 401);
 
-  await t.test("native password and authenticator forms use POST bodies and clean redirects", async () => {
+  await t.test("native password form uses POST bodies and redirects to the portal", async () => {
     function form(path, fields, cookie = "") {
       return login(new Request(origin + path, { method: "POST",
         headers: { origin, cookie, "cf-connecting-ip": "native-form" },
         body: new URLSearchParams(fields) }));
     }
-    const start = await form("/api/portal/session", { email: "owner", password: "form & + test" });
-    assert.equal(start.status, 303);
-    assert.equal(start.headers.get("location"), "/portal/login");
-    const cookie = start.headers.get("set-cookie").split(";")[0];
-    const path = "/api/portal/session?step=verify";
-    const retry = await form(path, { code: "000000" }, cookie);
-    assert.equal(retry.status, 403);
-    assert.match(retry.headers.get("content-type"), /text\/html/);
-    const html = await retry.text();
-    assert.match(html, /Code verification failed/);
-    assert.doesNotMatch(html, /000000/);
-    const finish = await form(path, { code: "123456" }, cookie);
-    assert.equal(finish.status, 303);
-    assert.equal(finish.headers.get("location"), "/portal");
-    const signedIn = finish.headers.get("set-cookie").split(";")[0];
-    assert.equal((await bookings.GET(req("/api", "GET", null, signedIn))).status, 200);
+    const response = await form("/api/portal/session", { email: "owner", password: "form & + test" });
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get("location"), "/portal");
+    const cookie = response.headers.get("set-cookie").split(";")[0];
+    assert.equal((await bookings.GET(req("/api", "GET", null, cookie))).status, 200);
   });
 
   await t.test("missing sign-in settings report a setup error before contacting Supabase", async t => {
@@ -166,7 +151,7 @@ test("Worker rate limits and portal access", async t => {
     }
   });
 
-  const policies = { password: 5, mfa: 5, inquiry: 5, read: 120, write: 30, upload: 10, email: 10 };
+  const policies = { password: 5, inquiry: 5, read: 120, write: 30, upload: 10, email: 10 };
   for (const [policy, limit] of Object.entries(policies)) {
     const responses = await Promise.all(Array.from({ length: limit + 1 }, () => throttle(req("/api"), policy, "parallel")));
     assert.equal(responses.filter(r => !r).length, limit);

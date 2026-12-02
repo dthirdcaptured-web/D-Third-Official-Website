@@ -1,4 +1,4 @@
-import { cookie, issue, session, sessionKey } from "../../../../lib/portal-auth.js";
+import { cookie, issue, session } from "../../../../lib/portal-auth.js";
 import { fetchWithoutRedirect } from "../../../../lib/fetch-without-redirect.js";
 import { supabaseBaseUrl } from "../../../../lib/supabase-url.js";
 import { boundedBody, checkOrigin, reply, throttle } from "../../../../lib/request-security.js";
@@ -49,8 +49,7 @@ export async function POST(request) {
 }
 
 async function signIn(request, isForm) {
-  const verify = new URL(request.url).searchParams.get("step") === "verify";
-  const limited = await throttle(request, verify ? "mfa" : "password");
+  const limited = await throttle(request, "password");
   if (limited) return limited;
   const bounded = await boundedBody(request, 4096);
   if (bounded instanceof Response) return bounded;
@@ -65,34 +64,15 @@ async function signIn(request, isForm) {
       console.error("Portal sign-in configuration missing: %s", missing.join(", "));
       return reply({ error: "Studio sign-in setup is incomplete. Contact the studio administrator." }, 503);
     }
-    if (!verify) {
-      if (typeof input.email !== "string" || typeof input.password !== "string") return reply({ error: "Enter email and password." }, 400);
-      const data = await auth("token?grant_type=password", { email: input.email, password: input.password });
-      if (!data) return reply({ error: "Sign-in failed." }, 401);
-      if (data.user?.id !== owner) return reply({ error: "Studio access required." }, 403);
-      const factor = data.user.factors?.find(f => f.factor_type === "totp" && f.status === "verified");
-      if (!factor) return reply({ error: "The studio administrator must enroll an authenticator before sign-in." }, 403);
-      const pending = await issue({ phase: "pending", owner, token: data.access_token, factor: factor.id }, 600);
-      return reply({ verificationRequired: true }, 200, { "Set-Cookie": pending });
-    }
-    const pending = await session(request.headers);
-    if (pending?.phase !== "pending") return reply({ error: "Sign in again." }, 401);
-    const sessionLimit = await throttle(request, "mfa", "session/" + sessionKey(request.headers));
-    if (sessionLimit) return sessionLimit;
-    if (!/^\d{6}$/.test(input.code)) return reply({ error: "Enter a six-digit code." }, 400);
-    const path = "factors/" + encodeURIComponent(pending.factor);
-    const challenge = await auth(path + "/challenge", {}, pending.token);
-    const verified = challenge && await auth(path + "/verify", { challenge_id: challenge.id, code: input.code }, pending.token);
-    if (!verified?.access_token) return reply({ error: "Code verification failed." }, 403);
-    // This token comes directly from the configured Supabase verification endpoint.
-    const claims = JSON.parse(atob(verified.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    if (claims.sub !== owner || claims.aal !== "aal2") return reply({ error: "Studio verification required." }, 403);
-    if (!(await session(request.headers, "consume"))) return reply({ error: "Sign in again." }, 401);
+    if (typeof input.email !== "string" || typeof input.password !== "string") return reply({ error: "Enter email and password." }, 400);
+    const data = await auth("token?grant_type=password", { email: input.email, password: input.password });
+    if (!data) return reply({ error: "Sign-in failed." }, 401);
+    if (data.user?.id !== owner) return reply({ error: "Studio access required." }, 403);
     const expires = Date.now() + 8 * 3600000;
     return reply({ authenticated: true }, 200, { "Set-Cookie": await issue({ phase: "owner", owner, expires }, 8 * 3600) });
   } catch (error) {
     if (error instanceof Response) return error;
-    console.error("Portal authentication unavailable during %s.", verify ? "authenticator verification" : "password sign-in");
+    console.error("Portal authentication unavailable during password sign-in.");
     return reply({ error: "Authentication temporarily unavailable." }, 503);
   }
 }

@@ -19,7 +19,7 @@ export default function CookiesPage() {
       sections={[
         {
           title: "Cookies on this site",
-          content: <p>The site does not set or read cookies for analytics, advertising, or visitor profiling, and the inquiry form does not save submitted details in cookies, local storage, or session storage. When you submit the form, the details are sent to the site’s server and recorded in the studio booking system. The private Studio Portal uses a first-party, HttpOnly session cookie with SameSite=Strict and Secure in production. Password sign-in starts a ten-minute authenticator challenge. Verification replaces that cookie with an owner session lasting up to eight hours. Signing out revokes the session.</p>,
+          content: <p>The site does not set or read cookies for analytics, advertising, or visitor profiling, and the inquiry form does not save submitted details in cookies, local storage, or session storage. When you submit the form, the details are sent to the site’s server and recorded in the studio booking system. The private Studio Portal uses a first-party, HttpOnly session cookie with SameSite=Strict and Secure in production. After Supabase Auth validates the owner’s email and password, the portal sets an owner session lasting up to eight hours. Signing out revokes the session.</p>,
         },
         {
           title: "Hosting and browser caching",

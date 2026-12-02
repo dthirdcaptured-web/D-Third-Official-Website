@@ -6,8 +6,18 @@ import { POST as login, DELETE as logout } from "../app/api/portal/session/route
 import * as bookings from "../app/api/portal/bookings/route.js";
 import * as media from "../app/api/portal/media/route.js";
 import { POST as inquire } from "../app/api/booking-inquiries/route.js";
-import { boundedBody, state, throttle } from "../lib/request-security.js";
+import { boundedBody, checkOrigin, state, throttle } from "../lib/request-security.js";
 import { sessionKey } from "../lib/portal-auth.js";
+
+test("preview origin checks preserve the browser's exact loopback host and port", () => {
+  const request = origin => new Request("http://localhost:8794/api/portal/session", {
+    method: "POST", headers: { host: "127.0.0.1:8794", origin },
+  });
+  assert.equal(checkOrigin(request("http://127.0.0.1:8794")), undefined);
+  for (const other of ["http://localhost:8794", "http://127.0.0.1:8795", "https://127.0.0.1:8794"]) {
+    assert.equal(checkOrigin(request(other)).status, 403);
+  }
+});
 
 test("Worker rate limits and portal access", async t => {
   const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: "studio",
@@ -54,6 +64,39 @@ test("Worker rate limits and portal access", async t => {
   assert.equal((await verify("000000")).status, 403);
   const owner = (await verify("123456")).headers.get("set-cookie").split(";")[0];
   assert.equal((await verify("123456")).status, 401);
+
+  await t.test("native password and authenticator forms use POST bodies and clean redirects", async () => {
+    function form(path, fields, cookie = "") {
+      return login(new Request(origin + path, { method: "POST",
+        headers: { origin, cookie, "cf-connecting-ip": "native-form" },
+        body: new URLSearchParams(fields) }));
+    }
+    const start = await form("/api/portal/session", { email: "owner", password: "form & + test" });
+    assert.equal(start.status, 303);
+    assert.equal(start.headers.get("location"), "/portal/login");
+    const cookie = start.headers.get("set-cookie").split(";")[0];
+    const path = "/api/portal/session?step=verify";
+    const retry = await form(path, { code: "000000" }, cookie);
+    assert.equal(retry.status, 403);
+    assert.match(retry.headers.get("content-type"), /text\/html/);
+    const html = await retry.text();
+    assert.match(html, /Code verification failed/);
+    assert.doesNotMatch(html, /000000/);
+    const finish = await form(path, { code: "123456" }, cookie);
+    assert.equal(finish.status, 303);
+    assert.equal(finish.headers.get("location"), "/portal");
+    const signedIn = finish.headers.get("set-cookie").split(";")[0];
+    assert.equal((await bookings.GET(req("/api", "GET", null, signedIn))).status, 200);
+  });
+
+  await t.test("missing sign-in settings report a setup error before contacting Supabase", async t => {
+    const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+    delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    t.after(() => { process.env.SUPABASE_PUBLISHABLE_KEY = key; });
+    const response = await password("owner");
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /setup is incomplete/);
+  });
   assert.equal((await bookings.GET(req("/api", "GET", null, owner))).status, 200);
   const cross = req("/api", "DELETE", null, owner);
   cross.headers.set("origin", "https://other.invalid");

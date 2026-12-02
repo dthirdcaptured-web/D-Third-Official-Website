@@ -6,6 +6,7 @@ export default function Login({ pending }) {
   const [verify, setVerify] = useState(pending);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const action = verify ? "/api/portal/session?step=verify" : "/api/portal/session";
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
@@ -13,7 +14,7 @@ export default function Login({ pending }) {
     setMessage("");
     try {
       const response = await fetch(
-        "/api/portal/session" + (verify ? "?step=verify" : ""),
+        action,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -39,7 +40,7 @@ export default function Login({ pending }) {
     <main className="portal-loading-view">
       <section className="portal-modal-card">
         <h1 className="modal-title">Studio sign-in</h1>
-        <form key={verify ? "verification" : "password"} onSubmit={submit}>
+        <form key={verify ? "verification" : "password"} method="post" action={action} onSubmit={submit}>
           {verify ? (
             <label>
               Authenticator code

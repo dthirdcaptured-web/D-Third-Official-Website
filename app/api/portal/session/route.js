@@ -12,7 +12,10 @@ async function auth(path, body, token) {
     body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(10000),
   });
   if (response.status === 429) throw reply({ error: "Authentication is busy. Try again in a minute." }, 429, { "Retry-After": "60" });
-  if (response.status >= 500) throw new Error("Authentication unavailable");
+  if (response.status >= 500) {
+    console.error("Supabase Auth unavailable (HTTP %d).", response.status);
+    throw new Error("Authentication unavailable");
+  }
   return response.ok ? response.json() : null;
 }
 export async function GET(request) {
@@ -28,16 +31,40 @@ export async function GET(request) {
 export async function POST(request) {
   const origin = checkOrigin(request);
   if (origin) return origin;
+  const isForm = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === "application/x-www-form-urlencoded";
+  const response = await signIn(request, isForm);
+  if (!isForm) return response;
+
+  // A native submission must work even before the React handler is ready.
+  const data = await response.json();
+  const headers = new Headers(response.headers);
+  if (response.ok) {
+    headers.delete("Content-Type");
+    headers.set("Location", data.authenticated ? "/portal" : "/portal/login");
+    return new Response(null, { status: 303, headers });
+  }
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  const message = data.error.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio sign-in</title><main><h1>Studio sign-in</h1><p>${message}</p><a href="/portal/login">Return to sign-in</a></main></html>`, { status: response.status, headers });
+}
+
+async function signIn(request, isForm) {
   const verify = new URL(request.url).searchParams.get("step") === "verify";
   const limited = await throttle(request, verify ? "mfa" : "password");
   if (limited) return limited;
   const bounded = await boundedBody(request, 4096);
   if (bounded instanceof Response) return bounded;
-  const input = await bounded.json().catch(() => null);
+  const input = isForm
+    ? Object.fromEntries(new URLSearchParams(await bounded.text()))
+    : await bounded.json().catch(() => null);
   if (!input) return reply({ error: "Enter your sign-in details." }, 400);
   try {
     const owner = process.env.PORTAL_OWNER_ID;
-    if (!owner || !process.env.SUPABASE_PUBLISHABLE_KEY) throw new Error("Missing configuration");
+    const missing = ["PORTAL_OWNER_ID", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_URL"].filter(name => !process.env[name]?.trim());
+    if (missing.length) {
+      console.error("Portal sign-in configuration missing: %s", missing.join(", "));
+      return reply({ error: "Studio sign-in setup is incomplete. Contact the studio administrator." }, 503);
+    }
     if (!verify) {
       if (typeof input.email !== "string" || typeof input.password !== "string") return reply({ error: "Enter email and password." }, 400);
       const data = await auth("token?grant_type=password", { email: input.email, password: input.password });
@@ -64,7 +91,9 @@ export async function POST(request) {
     const expires = Date.now() + 8 * 3600000;
     return reply({ authenticated: true }, 200, { "Set-Cookie": await issue({ phase: "owner", owner, expires }, 8 * 3600) });
   } catch (error) {
-    return error instanceof Response ? error : reply({ error: "Authentication temporarily unavailable." }, 503);
+    if (error instanceof Response) return error;
+    console.error("Portal authentication unavailable during %s.", verify ? "authenticator verification" : "password sign-in");
+    return reply({ error: "Authentication temporarily unavailable." }, 503);
   }
 }
 export async function DELETE(request) {

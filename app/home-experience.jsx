@@ -337,7 +337,7 @@ export default function HomeExperience({
                 </div>
 
                 <blockquote className="method-quote">
-                  <p>&ldquo;I film what it felt like to be there.&rdquo;</p>
+                  <p>&ldquo;Sa bawa't litrato ay may sariling kwento.&rdquo;</p>
                   <cite>&mdash; D&apos;Third Bautista</cite>
                 </blockquote>
               </div>

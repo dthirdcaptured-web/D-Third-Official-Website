@@ -4,6 +4,17 @@ export * from "./.open-next/worker.js";
 
 export default {
   ...app,
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        /^\/portal\/login\/?$/.test(url.pathname) &&
+        ["email", "password", "code"].some(name => url.searchParams.has(name))) {
+      return new Response(null, { status: 303, headers: {
+        Location: "/portal/login", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer",
+      } });
+    }
+    return app.fetch(request, env, ctx);
+  },
   async scheduled(_event, env) {
     const url = new URL("/rest/v1/portfolio_media", supabaseBaseUrl(env.SUPABASE_URL));
     url.search = "select=id&published=eq.true&limit=1";

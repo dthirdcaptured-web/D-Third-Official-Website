@@ -47,11 +47,12 @@ const nextConfig = {
     };
 
     return [
+      { source: "/:path*", headers: securityHeaders },
       ...["/portal/:path*", "/api/:path*"].map(source => ({ source, headers: [
         { key: "Cache-Control", value: "private, no-store" },
+        { key: "Referrer-Policy", value: "origin" },
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ] })),
-      { source: "/:path*", headers: securityHeaders },
       { source: "/images/:path*", headers: [publicAssetCache] },
       { source: "/third-logo.svg", headers: [publicAssetCache] },
     ];

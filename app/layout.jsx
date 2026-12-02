@@ -1,12 +1,14 @@
 import "./globals.css";
 import { createPageMetadata, siteConfig } from "../lib/site-config.js";
+import NetworkStatus from "./network-status.jsx";
+import ContactBubble from "./messenger-bubble.jsx";
 
 const pageMetadata = createPageMetadata({
   title: {
-    default: "D’THIRD — Every frame tells a story",
-    template: "%s | D’THIRD",
+    default: "D’THIRD BAUTISTA | Award-Winning Filipino Videographer",
+    template: "%s | D’THIRD BAUTISTA",
   },
-  description: "D’THIRD is an independent videographer and visual storyteller creating thoughtful wedding films and stories made to stay with you.",
+  description: "D’THIRD BAUTISTA is an award-winning Filipino videographer and filmmaker specializing in heirloom wedding stories and cinematic tourism films in Palawan, Philippines. Bawat litrato, may kanya-kanyang storya.",
 });
 
 const personId = siteConfig.siteUrl ? `${siteConfig.siteUrl}/#person` : undefined;
@@ -16,8 +18,9 @@ const structuredData = {
     ...(siteConfig.siteUrl ? [{
       "@type": "WebSite",
       "@id": `${siteConfig.siteUrl}/#website`,
-      name: "D’THIRD",
+      name: "D’THIRD BAUTISTA",
       url: siteConfig.siteUrl,
+      description: pageMetadata.description,
       ...(personId ? { publisher: { "@id": personId } } : {}),
     }] : []),
     {
@@ -25,8 +28,14 @@ const structuredData = {
       ...(personId ? { "@id": personId } : {}),
       name: siteConfig.personName,
       alternateName: "D’THIRD",
-      jobTitle: "Videographer and visual storyteller",
+      jobTitle: "Award-Winning Videographer & Director of Photography",
       description: pageMetadata.description,
+      nationality: "Filipino",
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: "Palawan",
+        addressCountry: "Philippines",
+      },
       ...(siteConfig.siteUrl ? {
         url: siteConfig.siteUrl,
         image: `${siteConfig.siteUrl}/images/dthird-profile.webp`,
@@ -56,14 +65,18 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#171715",
+  themeColor: "#ffffff",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
+        <NetworkStatus />
         {children}
+        <ContactBubble />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeStructuredData }}

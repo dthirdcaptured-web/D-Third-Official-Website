@@ -22,7 +22,7 @@ const nextConfig = {
           "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com",
           "frame-ancestors 'none'",
           "form-action 'self' mailto:",
-          "img-src 'self' data: blob:",
+          "img-src 'self' data: blob: https://*.supabase.co",
           "font-src 'self' data:",
           "script-src 'self' 'unsafe-inline'",
           "style-src 'self' 'unsafe-inline'",
@@ -34,7 +34,7 @@ const nextConfig = {
       : "frame-ancestors 'none'";
     securityHeaders.push({ key: "Content-Security-Policy", value: contentSecurityPolicy });
 
-    if (process.env.VERCEL_ENV === "production") {
+    if (process.env.NODE_ENV === "production") {
       securityHeaders.push({
         key: "Strict-Transport-Security",
         value: "max-age=31536000",
@@ -47,6 +47,10 @@ const nextConfig = {
     };
 
     return [
+      ...["/portal/:path*", "/api/:path*"].map(source => ({ source, headers: [
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ] })),
       { source: "/:path*", headers: securityHeaders },
       { source: "/images/:path*", headers: [publicAssetCache] },
       { source: "/third-logo.svg", headers: [publicAssetCache] },

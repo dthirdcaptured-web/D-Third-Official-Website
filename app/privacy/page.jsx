@@ -14,16 +14,16 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Your privacy"
       title="Privacy policy"
-      lastUpdated="2026-11-01"
-      introduction="D’THIRD does not use this site to track visitors or collect inquiry form submissions. We receive personal information only when you choose to contact us."
+      lastUpdated="2026-11-22"
+      introduction="D’THIRD does not use this site to track visitors. If you submit the project inquiry form, we receive and store the information you provide so we can respond and manage your request."
       sections={[
         {
           title: "When you contact us",
-          content: <p>The inquiry form runs in your browser and does not send or save its fields on this website. Choosing “Prepare an inquiry” opens your email app with a draft; you decide whether to send it. If you send an email, D’THIRD receives the information you include, such as your name, reply address, project details, and any files you attach. We use it to respond and discuss your inquiry.</p>,
+          content: <p>When you submit the project inquiry form, your name, email address, selected project type, estimated date and location, and project description are sent to D’THIRD and recorded in the studio booking system, which uses Supabase. We process these details to respond to your inquiry and, when requested, to take steps before entering a service agreement. If you book a project, we use relevant details to manage that engagement. When a booking is marked confirmed, the studio may use Google Gmail to send a confirmation containing relevant booking details to the email address you provided. Submitting the form is a booking request, not a confirmed reservation; we will follow up to discuss availability and details.</p>,
         },
         {
           title: "Website and hosting data",
-          content: <p>This site does not use analytics, advertising pixels, or visitor profiling. It is hosted by Vercel, which may process technical request information, such as IP address and request or device details, to deliver, maintain, and protect the website. This is hosting infrastructure data; D’THIRD does not use it to build visitor profiles. See <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Vercel’s Privacy Notice</a> for information about the provider’s processing.</p>,
+          content: <p>This site does not use analytics, advertising pixels, or visitor profiling. The service limits repeated requests. A blocked request generates a security log with its time, route, limit, retry interval, request ID, and a keyed hash of the client or owner identifier. Depending on the deployment, Vercel or Cloudflare may process technical request information, such as IP address and request or device details, to deliver, maintain, and protect the website. D’THIRD does not use this hosting data to build visitor profiles. See <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Vercel’s Privacy Notice</a> and <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare’s Privacy Policy</a> for information about their processing.</p>,
         },
         {
           title: "How we handle inquiry messages",
@@ -31,7 +31,7 @@ export default function PrivacyPage() {
         },
         {
           title: "Your privacy rights",
-          content: <p>Where applicable, you may ask whether your personal information is being processed, request access or correction, object to processing, request deletion or blocking when the law allows, request a portable copy, or lodge a complaint with the <a href="https://privacy.gov.ph" target="_blank" rel="noopener noreferrer">National Privacy Commission</a>. To make a request, contact D’Third Bautista using {siteConfig.contactEmail ? <a href={`mailto:${siteConfig.contactEmail}`}>{siteConfig.contactEmail}</a> : <a href="/#inquire">the project inquiry section</a>}.</p>,
+          content: <p>Where applicable, you may ask whether your personal information is being processed, request access or correction, object to processing, request deletion or blocking when the law allows, request a portable copy, or lodge a complaint with the <a href="https://privacy.gov.ph" target="_blank" rel="noopener noreferrer">National Privacy Commission</a>. To make a request, contact D’Third Bautista using {siteConfig.contactEmail ? <a href={`mailto:${siteConfig.contactEmail}`}>{siteConfig.contactEmail}</a> : <a href="/#contact">the project inquiry section</a>}.</p>,
         },
         {
           title: "External links",
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
         },
         {
           title: "Questions or requests",
-          content: <p>For a privacy question or a request about an inquiry you sent, use the <a href="/#inquire">project inquiry section</a> to contact D’THIRD.</p>,
+          content: <p>For a privacy question or a request about an inquiry you sent, contact D’THIRD at {siteConfig.contactEmail ? <a href={`mailto:${siteConfig.contactEmail}`}>{siteConfig.contactEmail}</a> : <a href="/#contact">the project inquiry section</a>}.</p>,
         },
       ]}
     />

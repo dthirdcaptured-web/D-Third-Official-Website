@@ -14,15 +14,16 @@ export default function CookiesPage() {
     <LegalPage
       eyebrow="Cookies and browser storage"
       title="Cookie policy"
+      lastUpdated="2026-11-22"
       introduction="D’THIRD does not use cookies or similar browser storage to track visitors, serve ads, or measure analytics on this website."
       sections={[
         {
           title: "Cookies on this site",
-          content: <p>The site does not set or read cookies for analytics, advertising, or visitor profiling, and it does not use local storage or session storage for those purposes. The inquiry form keeps what you type in your browser and only prepares an email draft when you choose to submit it; it does not store the form in a cookie.</p>,
+          content: <p>The site does not set or read cookies for analytics, advertising, or visitor profiling, and the inquiry form does not save submitted details in cookies, local storage, or session storage. When you submit the form, the details are sent to the site’s server and recorded in the studio booking system. The private Studio Portal uses a first-party, HttpOnly session cookie with SameSite=Strict and Secure in production. Password sign-in starts a ten-minute authenticator challenge. Verification replaces that cookie with an owner session lasting up to eight hours. Signing out revokes the session.</p>,
         },
         {
           title: "Hosting and browser caching",
-          content: <p>Vercel hosts this website and may process technical request data to operate and protect it. A browser may also cache site files to make repeat visits faster; browser caching is separate from a cookie used to track you. More information about the host’s data practices is available in <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Vercel’s Privacy Notice</a>.</p>,
+          content: <p>Depending on the deployment, Vercel or Cloudflare may process technical request data to operate and protect this website. A browser may also cache site files to make repeat visits faster; browser caching is separate from a cookie used to track you. See <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">Vercel’s Privacy Notice</a> and <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare’s Privacy Policy</a> for information about their processing.</p>,
         },
         {
           title: "Third-party services",

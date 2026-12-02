@@ -1,34 +1,80 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 export default function WorkGallery({ item }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [activePhoto, setActivePhoto] = useState(0);
   const [featureState, setFeatureState] = useState("loading");
   const [featureRetry, setFeatureRetry] = useState(0);
   const dialogTitleId = useId();
   const dialogRef = useRef(null);
+
   const galleryPhotos = Array.isArray(item.gallery) ? item.gallery : [];
-  const photos = [
-    { image: item.image, alt: item.alt || item.title },
-    ...galleryPhotos,
-  ];
+  const photos = [{ image: item.image, alt: item.alt || item.title }, ...galleryPhotos];
+  const totalPhotos = photos.length;
+  const selectedPhoto = photos[activePhoto] || photos[0];
+
+  const nextPhoto = useCallback(() => {
+    setActivePhoto((prev) => (prev + 1) % totalPhotos);
+    setFeatureState("loading");
+  }, [totalPhotos]);
+
+  const prevPhoto = useCallback(() => {
+    setActivePhoto((prev) => (prev - 1 + totalPhotos) % totalPhotos);
+    setFeatureState("loading");
+  }, [totalPhotos]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (isOpen && !dialog.open) dialog.showModal();
-    if (!isOpen && dialog.open) dialog.close();
-
-    if (isOpen) {
-      const featureImage = dialog.querySelector(".wedding-gallery-feature img");
-      if (featureImage?.complete) {
-        setFeatureState(featureImage.naturalWidth > 0 ? "loaded" : "error");
-      }
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+      document.body.style.overflow = "hidden";
     }
+    if (!isOpen && dialog.open) {
+      dialog.close();
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        nextPhoto();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        prevPhoto();
+      } else if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, nextPhoto, prevPhoto]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const image = dialogRef.current?.querySelector(".wedding-gallery-feature img");
+    if (image?.complete) {
+      setFeatureState(image.naturalWidth > 0 ? "loaded" : "error");
+    }
+  }, [activePhoto, featureRetry, isOpen]);
+
+  function selectPhoto(index) {
+    setActivePhoto(index);
+    setFeatureState("loading");
+    setFeatureRetry(0);
+  }
 
   return (
     <>
@@ -36,25 +82,32 @@ export default function WorkGallery({ item }) {
         <button
           className="work-photo-trigger"
           type="button"
-          onClick={() => setIsOpen(true)}
+          onClick={() => {
+            setActivePhoto(0);
+            setFeatureState("loading");
+            setIsOpen(true);
+          }}
           aria-haspopup="dialog"
-          aria-label={`Open the ${item.title} gallery with ${photos.length} photos`}
+          aria-label={`Open photography collection for ${item.title}`}
         >
           <Image
             src={item.image}
-            alt=""
+            alt={item.alt || item.title}
             fill
-            sizes="(max-width: 760px) 86vw, 84vw"
+            sizes="(max-width: 760px) 100vw, (max-width: 1200px) 50vw, 40vw"
+            className="gallery-cover-image"
           />
-          <span className="work-photo-overlay" aria-hidden="true" />
-          <span className="work-photo-index" aria-hidden="true">01 / {String(photos.length).padStart(2, "0")}</span>
-          <span className="work-photo-action" aria-hidden="true">
-            <span className="work-photo-action-copy">
-              <span className="work-photo-action-title">Open the photo story</span>
-              <span className="work-photo-action-hint">Click to explore all {photos.length} frames</span>
+          <div className="work-photo-overlay">
+            <span className="gallery-action-line">
+              <span>View Photographic Collection ({totalPhotos} Plates)</span>
+              <span className="action-arrow" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </span>
             </span>
-            <span className="work-photo-action-arrow">↗</span>
-          </span>
+          </div>
         </button>
       </div>
 
@@ -67,75 +120,130 @@ export default function WorkGallery({ item }) {
           if (event.target === dialogRef.current) setIsOpen(false);
         }}
       >
-        <div className="wedding-gallery-inner">
-          <div className="wedding-gallery-topline">
-            <p className="wedding-gallery-kicker">D’THIRD&nbsp; / &nbsp;WEDDING STORY</p>
-            <button className="wedding-gallery-close" type="button" onClick={() => setIsOpen(false)}>
-              <span>Close</span><span className="close-mark" aria-hidden="true">×</span>
-            </button>
-          </div>
-          <div className="wedding-gallery-heading">
-            <div>
+        {isOpen && <div className="wedding-gallery-inner">
+          <header className="wedding-gallery-topline">
+            <div className="gallery-header-meta">
+              <span className="gallery-kicker">Photographic Plate Archive</span>
               <h2 id={dialogTitleId}>{item.title}</h2>
-              <p>{String(photos.length).padStart(2, "0")} photographs&nbsp; · &nbsp;Ceremony and celebration</p>
+              <span className="gallery-counter">
+                Plate {String(activePhoto + 1).padStart(2, "0")} / {String(totalPhotos).padStart(2, "0")}
+              </span>
             </div>
-            <span className="wedding-gallery-edition" aria-hidden="true">A STORY IN FRAMES</span>
-          </div>
+            <button
+              className="wedding-gallery-close"
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Close gallery viewer"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </header>
+
           <div className="wedding-gallery-stage">
-            {[0, 1].map((row) => (
-              <div className={`gallery-marquee-row gallery-marquee-row-${row + 1}`} key={row} aria-hidden="true">
-                <div className="gallery-marquee-track">
-                  {[...galleryPhotos, ...galleryPhotos].map((photo, index) => (
-                    <figure className="gallery-marquee-photo" key={`${row}-${index}`}>
-                      <Image
-                        src={photo.image}
-                        alt=""
-                        fill
-                        sizes="(max-width: 760px) 44vw, 22vw"
-                      />
-                    </figure>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <span className="wedding-gallery-stage-shade" aria-hidden="true" />
             <figure className="wedding-gallery-feature">
+              {featureState === "loading" && (
+                <div className="gallery-feature-state gallery-loading-state" role="status">
+                  <div className="gallery-spinner" aria-hidden="true" />
+                  <span>Loading plate...</span>
+                </div>
+              )}
+
               <Image
-                key={featureRetry}
-                src={photos[0].image}
-                alt={photos[0].alt}
+                key={`${selectedPhoto.image}-${featureRetry}`}
+                src={selectedPhoto.image}
+                alt={selectedPhoto.alt || `${item.title} photograph ${activePhoto + 1}`}
                 fill
-                sizes="(max-width: 760px) 80vw, 56vw"
+                loading="eager"
+                sizes="(max-width: 760px) 96vw, 85vw"
                 onLoad={() => setFeatureState("loaded")}
                 onError={() => setFeatureState("error")}
+                className="feature-active-image"
               />
-              {featureState === "loading" && (
-                <span className="gallery-feature-state is-loading" role="status">
-                  Loading photograph…
-                </span>
+
+              {/* Navigation overlays */}
+              {totalPhotos > 1 && (
+                <>
+                  <button
+                    className="gallery-nav-btn gallery-nav-prev"
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      prevPhoto();
+                    }}
+                    aria-label="Previous plate"
+                  >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                  </button>
+                  <button
+                    className="gallery-nav-btn gallery-nav-next"
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      nextPhoto();
+                    }}
+                    aria-label="Next plate"
+                  >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                </>
               )}
+
               {featureState === "error" && (
-                <div className="gallery-feature-state is-error" role="alert">
-                  <span>This photograph couldn’t load. Check your connection and try again.</span>
+                <div className="gallery-feature-state gallery-error-state" role="alert">
+                  <span>Photograph plate could not be loaded.</span>
                   <button
                     type="button"
                     onClick={() => {
                       setFeatureState("loading");
                       setFeatureRetry((attempt) => attempt + 1);
                     }}
+                    className="gallery-retry-btn"
                   >
-                    Try again
+                    Reload Plate
                   </button>
                 </div>
               )}
-              <figcaption>
-                <span>01 / {String(photos.length).padStart(2, "0")}</span>
-                <span>{photos[0].alt}</span>
-              </figcaption>
             </figure>
-            <span className="wedding-gallery-stage-mark" aria-hidden="true">IN FOCUS</span>
+
+            {/* Captions below image */}
+            {selectedPhoto.alt && (
+              <figcaption className="gallery-plate-caption">
+                <span className="caption-number">[{String(activePhoto + 1).padStart(2, "0")}]</span>
+                <span className="caption-text">{selectedPhoto.alt}</span>
+              </figcaption>
+            )}
+
+            {totalPhotos > 1 && (
+              <nav className="wedding-gallery-thumbnails" aria-label={`${item.title} thumbnails`}>
+                {photos.map((photo, index) => (
+                  <button
+                    className={`thumb-btn ${index === activePhoto ? "is-active" : ""}`}
+                    type="button"
+                    onClick={() => selectPhoto(index)}
+                    aria-label={`View plate ${index + 1}`}
+                    aria-pressed={index === activePhoto}
+                    key={`${photo.image}-${index}`}
+                  >
+                    <Image
+                      src={photo.image}
+                      alt=""
+                      fill
+                      sizes="90px"
+                    />
+                    <span className="thumb-number">{String(index + 1).padStart(2, "0")}</span>
+                  </button>
+                ))}
+              </nav>
+            )}
           </div>
-        </div>
+        </div>}
       </dialog>
     </>
   );

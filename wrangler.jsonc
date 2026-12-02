@@ -5,6 +5,22 @@
   "upload_source_maps": true,
   "compatibility_date": "2026-11-02",
   "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true,
+  "vars": {
+
+    "GMAIL_SENDER": "dthird.captured@gmail.com",
+    "NEXT_PUBLIC_SITE_URL": "https://dthird.art",
+    "SUPABASE_URL": "https://umsnjcgbsorcvmitlbte.supabase.co"
+  },
+  "secrets": {
+    "required": [
+      "GMAIL_CLIENT_ID",
+      "GMAIL_CLIENT_SECRET",
+      "GMAIL_REFRESH_TOKEN",
+      "PORTAL_SESSION_SECRET",
+      "SUPABASE_SERVICE_ROLE_KEY"
+    ]
+  },
   "durable_objects": { "bindings": [{ "name": "PORTAL_SECURITY", "class_name": "PortalSecurity" }] },
   "migrations": [{ "tag": "portal-security-v1", "new_sqlite_classes": ["PortalSecurity"] }],
   "triggers": { "crons": ["17 */6 * * *"] },
